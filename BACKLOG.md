@@ -64,6 +64,88 @@ entries here when they land.
 - [ ] Make the cat a boulder `Blocker` for skeletons so a boulder can't be driven
       into it and shoved back the next frame.
 
+## Draft ideas (unreviewed)
+
+Brainstormed 2026-11-10; prune, then move the keepers up.
+
+Goals and progression:
+
+- [ ] Days survived: a day counter beside the clock and a summary on the game
+      over overlay (days, skeletons, trees, whether Mittenz fell). Gives night
+      spawns a score to push.
+- [ ] Respawn instead of reload: wake at the house at dawn with the inventory
+      dropped where you died (today `#restart` reloads the page).
+- [ ] Sleep in the house: a key at the door skips to sunrise through the
+      existing fast-forward, refused while skeletons are chasing. Gives the
+      house a purpose.
+- [ ] Objectives: a short checklist HUD (craft a bow, light a torch, upgrade
+      the axe, fell the cat) so a new player knows what there is to do.
+- [ ] Moon phases: a full moon every few nights with more spawns, a new moon
+      darker with fewer; `DayCycle` already owns the moon disc.
+
+Combat and enemies:
+
+- [ ] Graveyard: a landmark the night skeletons climb out of, so spawns have a
+      source and direction; smashing its headstones (boulder hit points) thins
+      the nights. Pair with "night spawns".
+- [ ] Pick up a skeleton's sword: a rare drop that unlocks slot 3 with the
+      existing `Sword` (faster, shorter reach than the axe, useless on trees).
+- [ ] Dodge roll: a short dash with invulnerability frames on a key, as a
+      second answer to the pounce besides jumping.
+- [ ] Fire arrows: arrow + torch recipe; the arrow carries an unlit glow (no
+      pooled light) and a hit skeleton flees for a few seconds.
+- [ ] Arrow recovery: arrows that hit the ground stay as pickups (`Projectiles`
+      already reports `landed`), maybe with a chance to break.
+- [ ] Mittenz rematch: the cat returns some days later with more health and a
+      new move (a tail sweep, or kittens), so the boss bar gets reused.
+- [ ] Befriend the cat: drop a fish by the bed instead of fighting; it then
+      follows and swats skeletons. An alternative ending to the boss; needs
+      "fish".
+- [ ] Hit feel: a few frames of hit-stop and a small camera kick on axe hits
+      and on taking damage, `animating`-aware.
+
+World:
+
+- [ ] Berry bushes: walk-up forage that heals half a heart, regrowing each
+      morning; a reason to explore by day and a heal that isn't waiting.
+- [ ] Tree variety: pines and birches from the same unit trunk with different
+      crowns and yields, plus dead trees that give only logs. Draws must stay
+      in the seeded stream.
+- [ ] Stump regrowth: a stump sprouts again after a few days so the forest
+      near the spawn doesn't run out (overlaps "planting seeds").
+- [ ] Gentle hills: `Terrain.heightAt` already feeds every system, so rolling
+      ground is mostly the ground mesh, the grid and the colliders' assumption
+      of a flat plain. Large.
+- [ ] Boulder puzzle: pressure plates near the cave that open a stash when
+      boulders rest on them; uses pushing for something other than chipping.
+- [ ] Cave stash: a chest behind the bed that opens once the cat is dead, so
+      the fight pays out more than bones.
+- [ ] Wildlife: fireflies over the pond at night (unlit points), birds that
+      scatter from a felled tree, a rabbit that runs. Ambient only, budgeted so
+      an idle scene still idles.
+
+Crafting:
+
+- [ ] Whisker bowstring: the whisker upgrades the bow to a faster draw or a
+      higher top speed, one-time like the stone axe (answers "craft something
+      from whiskers").
+- [ ] Bone uses: bones pile up once the bow exists (arrows and torches take
+      one each); bone-tipped arrows that hit for 2, or a bone fence segment
+      for "building".
+- [ ] Stone uses beyond the axe: a stone ring that makes a torch permanent, or
+      stone-tipped arrows.
+
+Presentation:
+
+- [ ] Generative music: a sparse synthesised motif per time of day and a
+      tension layer while the boss bar is up, through the existing `Audio`
+      graph and mute.
+- [ ] Touch controls: a virtual stick and attack/jump buttons, since the game
+      is deployed and opens on phones.
+- [ ] Title/help overlay: the controls on first load (dismissed by the first
+      gesture, which also unlocks audio).
+- [ ] Photo mode: a key hides the HUD and frees the camera.
+
 ## Tuning to revisit
 
 - Cat eye halos (radius 0.175) sit mostly inside the 0.3 skull and the muzzle
