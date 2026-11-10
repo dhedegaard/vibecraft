@@ -5,7 +5,7 @@ import { forwardOf, groundSpeed, stepForward, turnToward } from './motion';
 import { seededRandom } from './props';
 import type { Circle } from './repel';
 import type { SoundCue } from './sounds';
-import { MELEE_REACH, nearestInCone, segmentHitsCylinder } from './targeting';
+import { jumpedClear, MELEE_REACH, nearestInCone, segmentHitsCylinder } from './targeting';
 import type { Terrain } from './terrain';
 import { applyTopple, beginTopple, type Topple } from './topple';
 
@@ -45,8 +45,6 @@ export const SWIPE_HIT_TIME = 0.5;
 export const SWIPE_REACH = 2.2;
 export const SWIPE_DAMAGE = 1;
 export const SWIPE_COOLDOWN = 1.2;
-/** A player higher than this (jumping) dodges both attacks, as with the sword. */
-export const HIT_MAX_PLAYER_Y = 1.2;
 /** Seconds per health point healed while retreating or asleep. */
 export const HEAL_INTERVAL = 2;
 export const MEOW_MIN = 8;
@@ -300,6 +298,8 @@ export class Cat {
     toBed.set(this.bed.x - pos.x, 0, this.bed.z - pos.z);
     const bedDist = toBed.length();
     const pace = terrain.speedFactor(pos.x, pos.z);
+    // A jumping player dodges both attacks, as with the skeletons' swords.
+    const dodged = jumpedClear(playerPos, terrain);
     stepStart.copy(pos);
     this.pounceCooldown = Math.max(0, this.pounceCooldown - dt);
     this.swipeCooldown = Math.max(0, this.swipeCooldown - dt);
@@ -352,7 +352,7 @@ export class Cat {
         break;
 
       case 'swipe':
-        if (this.swipe(b, dt, playerDist, playerPos)) {
+        if (this.swipe(b, dt, playerDist, dodged)) {
           damage += SWIPE_DAMAGE;
           hitFrom = pos.clone();
         }
@@ -420,7 +420,7 @@ export class Cat {
         pos.y = y;
         this.moved = true;
       }
-      if (landed && Math.hypot(playerPos.x - pos.x, playerPos.z - pos.z) <= POUNCE_HIT_RADIUS && playerPos.y < HIT_MAX_PLAYER_Y) {
+      if (landed && Math.hypot(playerPos.x - pos.x, playerPos.z - pos.z) <= POUNCE_HIT_RADIUS && !dodged) {
         damage += POUNCE_DAMAGE;
         hitFrom = pos.clone();
       }
@@ -469,14 +469,14 @@ export class Cat {
     return true;
   }
 
-  /** Raises the front legs and slams them down; returns true on the hit frame if the player is in reach. */
-  private swipe(b: Extract<Behaviour, { kind: 'swipe' }>, dt: number, playerDist: number, playerPos: THREE.Vector3): boolean {
+  /** Raises the front legs and slams them down; returns true on the hit frame if the player is in reach and has not `dodged`. */
+  private swipe(b: Extract<Behaviour, { kind: 'swipe' }>, dt: number, playerDist: number, dodged: boolean): boolean {
     const before = b.t;
     b.t += dt;
     const t = Math.min(b.t, SWIPE_DURATION);
     this.rig.frontPivot.rotation.x = swipeAngle(t);
     turnToward(this.rig.object, toPlayer, TURN_SPEED, dt);
-    const hit = before < SWIPE_HIT_TIME && b.t >= SWIPE_HIT_TIME && playerDist < SWIPE_REACH && playerPos.y < HIT_MAX_PLAYER_Y;
+    const hit = before < SWIPE_HIT_TIME && b.t >= SWIPE_HIT_TIME && playerDist < SWIPE_REACH && !dodged;
     if (b.t >= SWIPE_DURATION) {
       this.rig.frontPivot.rotation.x = 0;
       this.swipeCooldown = SWIPE_COOLDOWN;

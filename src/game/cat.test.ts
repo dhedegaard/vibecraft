@@ -27,7 +27,8 @@ import {
 import { Cave } from './cave';
 import { Colliders } from './collision';
 import type { SoundKind } from './sounds';
-import { FLAT_TERRAIN } from './terrain';
+import { DODGE_HEIGHT } from './targeting';
+import { FLAT_TERRAIN, type Terrain } from './terrain';
 
 const DT = 1 / 60;
 const BED = { x: 0, z: 0, yaw: 0 };
@@ -51,11 +52,11 @@ function make(): Fixture {
 }
 
 /** Runs `seconds` of frames (plus one) with the player at `playerAt()` each frame, summing what the cat reported. */
-function run(rig: Fixture, playerAt: () => THREE.Vector3, seconds: number): Summary {
+function run(rig: Fixture, playerAt: () => THREE.Vector3, seconds: number, terrain: Terrain = FLAT_TERRAIN): Summary {
   const sum: Summary = { damage: 0, hitFrom: undefined, killed: 0, sounds: [], animated: false };
   const frames = Math.round(seconds / DT) + 1;
   for (let i = 0; i < frames; i++) {
-    const u = rig.cat.update(DT, playerAt(), rig.colliders, FLAT_TERRAIN);
+    const u = rig.cat.update(DT, playerAt(), rig.colliders, terrain);
     sum.damage += u.damage;
     if (u.hitFrom) sum.hitFrom = u.hitFrom;
     if (u.killed) sum.killed++;
@@ -199,6 +200,9 @@ function wake(rig: Fixture, playerAt: () => THREE.Vector3): void {
   run(rig, playerAt, WAKE_DURATION + DT);
 }
 
+/** Level ground twice the dodge height up. */
+const PLATEAU: Terrain = { heightAt: () => 2 * DODGE_HEIGHT, surfaceAt: () => 2 * DODGE_HEIGHT, speedFactor: () => 1 };
+
 describe('Cat pouncing', () => {
   const LEAP_WINDOW = POUNCE_CROUCH + POUNCE_LEAP + 3 * DT;
 
@@ -230,10 +234,19 @@ describe('Cat pouncing', () => {
 
   it('misses a player in the air', () => {
     const rig = make();
-    const player = fixed(0, 4.5, 1.5);
+    const player = fixed(0, 4.5, DODGE_HEIGHT);
     wake(rig, player);
     const sum = run(rig, player, LEAP_WINDOW);
     expect(sum.damage).toBe(0);
+  });
+
+  it('judges the dodge from the ground under the player, not from y = 0', () => {
+    const rig = make();
+    // Standing on ground that is itself above the dodge height: not a jump.
+    const player = fixed(0, 4.5, 2 * DODGE_HEIGHT);
+    run(rig, player, WAKE_DURATION + DT, PLATEAU);
+    const sum = run(rig, player, LEAP_WINDOW, PLATEAU);
+    expect(sum.damage).toBe(POUNCE_DAMAGE);
   });
 
   it('is stopped short by a trunk and lands there', () => {
@@ -264,6 +277,16 @@ describe('Cat swiping', () => {
     expect(waiting.damage).toBe(0);
     const second = run(rig, player, 0.1 + SWIPE_HIT_TIME + 2 * DT);
     expect(second.damage).toBe(SWIPE_DAMAGE);
+  });
+
+  it('misses a player who is off the ground on the hit frame', () => {
+    const rig = make();
+    const player = fixed(0, 1.5, DODGE_HEIGHT);
+    const waking = run(rig, player, WAKE_DURATION + DT);
+    const sum = run(rig, player, SWIPE_DURATION + 2 * DT);
+    // The swipe did run (it hisses on entry), it just found nobody on the ground.
+    expect([...waking.sounds, ...sum.sounds]).toContain('catHiss');
+    expect(waking.damage + sum.damage).toBe(0);
   });
 
   it('misses a player who stepped back before the hit frame', () => {

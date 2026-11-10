@@ -52,6 +52,7 @@ export class Player {
   private grounded = true;
   private readonly moveDir = new THREE.Vector3();
   private readonly positionBefore = new THREE.Vector3();
+  private readonly facing = new THREE.Vector3();
   /** Direction and elapsed time of the current knockback, if one is playing. */
   private knockback: { dir: THREE.Vector3; t: number } | undefined;
 
@@ -204,6 +205,15 @@ export class Player {
     return true;
   }
 
+  /** Slides `point` sideways onto the line through the player along its facing, keeping its height and distance ahead. */
+  private centreOnFacing(point: THREE.Vector3): void {
+    const pos = this.object.position;
+    const facing = forwardOf(this.object.rotation.y, this.facing);
+    const ahead = (point.x - pos.x) * facing.x + (point.z - pos.z) * facing.z;
+    point.x = pos.x + facing.x * ahead;
+    point.z = pos.z + facing.z * ahead;
+  }
+
   update(
     dt: number,
     input: InputState,
@@ -279,6 +289,9 @@ export class Player {
     // so it fires a minimum-power shot on the same frame. No-op for the axe.
     if (weapon.swinging && !input.isHeld('attack')) weapon.release();
     const action = weapon.update(dt);
+    // The bow hand is a shoulder's width off the facing line and arrows fly parallel to it, so one
+    // launched from the hand passes beside whatever the player faces: launch it from the line instead.
+    if (action?.kind === 'fire') this.centreOnFacing(action.origin);
 
     // Pace actually covered: pushing against a trunk stops the legs and footsteps.
     const speed = groundSpeed(Math.hypot(this.velocity.x, this.velocity.z), before, this.object.position, dt);

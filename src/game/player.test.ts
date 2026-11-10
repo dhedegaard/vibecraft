@@ -5,6 +5,7 @@ import type { Action, InputState, MouseDelta } from './input';
 import { Inventory } from './inventory';
 import { Player, type PlayerUpdate } from './player';
 import { WADE_SPEED_FACTOR } from './ponds';
+import { jumpedClear } from './targeting';
 import { FLAT_TERRAIN, type Terrain } from './terrain';
 import type { WeaponAction } from './weapons';
 
@@ -475,5 +476,58 @@ describe('Player on uneven ground', () => {
     for (let i = 0; i < 120; i++) last = step(player, input, new Inventory(), new Colliders(), SLOPE);
     expect(last?.active).toBe(false);
     expect(player.position.y).toBeCloseTo(SLOPE.heightAt(player.position.x, player.position.z), 6);
+  });
+});
+
+describe('Player dodging', () => {
+  it('a jump clears the dodge height for a usable stretch, and only while airborne', () => {
+    const player = new Player();
+    const input = new FakeInput();
+    input.held.add('jump');
+    step(player, input, new Inventory());
+    input.held.clear();
+    let clear = jumpedClear(player.position, FLAT_TERRAIN) ? 1 : 0;
+    for (let i = 0; i < 60; i++) {
+      step(player, input, new Inventory());
+      if (jumpedClear(player.position, FLAT_TERRAIN)) clear++;
+    }
+    expect(clear * DT).toBeGreaterThan(0.3);
+    expect(player.position.y).toBe(0);
+    expect(jumpedClear(player.position, FLAT_TERRAIN)).toBe(false);
+  });
+
+  it('a knockback hop does not count as a dodge', () => {
+    const player = new Player();
+    const input = new FakeInput();
+    player.knockBack(new THREE.Vector3(0, 0, 1));
+    for (let i = 0; i < 40; i++) {
+      step(player, input, new Inventory());
+      expect(jumpedClear(player.position, FLAT_TERRAIN)).toBe(false);
+    }
+  });
+});
+
+describe('Player shooting', () => {
+  it('launches the arrow on the line it faces, ahead of the body', () => {
+    const player = new Player();
+    player.unlock('bow');
+    const input = new FakeInput();
+    const inventory = new Inventory();
+    inventory.add('arrow', 1);
+    // Walk off the origin and turn first, so neither the position nor the yaw is trivially zero.
+    input.held.add('forward');
+    input.held.add('right');
+    for (let i = 0; i < 60; i++) step(player, input, inventory);
+    input.held.clear();
+    input.slot = 1;
+    step(player, input, inventory);
+    const [shot] = attack(player, input, inventory, 0.5);
+    if (shot?.kind !== 'fire') throw new Error('expected a shot');
+    const facing = player.forward;
+    const offsetX = shot.origin.x - player.position.x;
+    const offsetZ = shot.origin.z - player.position.z;
+    expect(offsetX * facing.z - offsetZ * facing.x).toBeCloseTo(0, 6);
+    expect(offsetX * facing.x + offsetZ * facing.z).toBeGreaterThan(0.3);
+    expect(shot.origin.y).toBeGreaterThan(1);
   });
 });
