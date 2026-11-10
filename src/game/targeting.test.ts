@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { MELEE_FACING, MELEE_REACH, nearestInCone, segmentHitsCylinder } from './targeting';
+import { DODGE_HEIGHT, jumpedClear, MELEE_FACING, MELEE_REACH, nearestInCone, segmentHitsCylinder } from './targeting';
+import type { Terrain } from './terrain';
 
 interface Target {
   name: string;
@@ -100,5 +101,18 @@ describe('segmentHitsCylinder', () => {
   it('returns undefined for a zero-length segment', () => {
     const p = new THREE.Vector3(0, 0.5, 0);
     expect(segmentHitsCylinder(p, p, base, 0.9, 1.6)).toBeUndefined();
+  });
+});
+
+/** Ground sloping down along +X at 1 in 2. */
+const RAMP: Terrain = { heightAt: (x) => -0.5 * x, surfaceAt: (x) => -0.5 * x, speedFactor: () => 1 };
+
+describe('jumpedClear', () => {
+  it('measures height above the ground under the point', () => {
+    expect(jumpedClear(new THREE.Vector3(0, DODGE_HEIGHT, 0), RAMP)).toBe(true);
+    expect(jumpedClear(new THREE.Vector3(0, DODGE_HEIGHT - 0.01, 0), RAMP)).toBe(false);
+    // 2 m down the ramp the ground is a metre lower, so the same clearance is a metre lower too.
+    expect(jumpedClear(new THREE.Vector3(2, DODGE_HEIGHT - 1, 0), RAMP)).toBe(true);
+    expect(jumpedClear(new THREE.Vector3(2, -1, 0), RAMP)).toBe(false);
   });
 });

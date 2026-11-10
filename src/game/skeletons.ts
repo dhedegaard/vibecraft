@@ -9,7 +9,7 @@ import { seededRandom } from './props';
 import { pushOutOfCircles, type Circle } from './repel';
 import type { SoundCue } from './sounds';
 import { Sword } from './sword';
-import { nearestInCone, segmentHitsCylinder } from './targeting';
+import { jumpedClear, nearestInCone, segmentHitsCylinder } from './targeting';
 import type { Terrain } from './terrain';
 import { applyTopple, beginTopple, type Topple } from './topple';
 
@@ -251,6 +251,7 @@ export class Skeletons {
     let damage = 0;
     let hitFrom: THREE.Vector3 | undefined;
     const playerBlocker: Blocker = { position: playerPos, radius: CHARACTER_RADIUS };
+    const dodged = jumpedClear(playerPos, terrain);
     this.moved = false;
     for (let i = this.skeletons.length - 1; i >= 0; i--) {
       const s = this.skeletons[i];
@@ -370,7 +371,7 @@ export class Skeletons {
         sounds.push({ kind: wading ? 'splash' : 'skeletonStep', at: s.object.position.clone() });
       }
       // The blade connects if the player is still in reach and not jumping over it.
-      if (s.sword.update(dt) && playerDist < SWORD_REACH && playerPos.y < 1.2) {
+      if (s.sword.update(dt) && playerDist < SWORD_REACH && !dodged) {
         damage += 1;
         hitFrom = s.object.position.clone();
       }

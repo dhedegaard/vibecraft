@@ -1,9 +1,21 @@
 import * as THREE from 'three';
+import type { Terrain } from './terrain';
 
 /** How far in front of a character a melee swing reaches (metres). */
 export const MELEE_REACH = 2.8;
 /** Cosine of the half-angle of the cone in front of the character a swing covers. */
 export const MELEE_FACING = 0.4;
+
+/**
+ * Height above the ground at which a jumping player clears a swipe, pounce or sword. The jump
+ * peaks near 1.17 m and stays above this for roughly 0.4 of its 0.7 s.
+ */
+export const DODGE_HEIGHT = 0.8;
+
+/** True while `pos` is high enough off the ground under it to dodge a melee blow. */
+export function jumpedClear(pos: THREE.Vector3, terrain: Terrain): boolean {
+  return pos.y - terrain.heightAt(pos.x, pos.z) >= DODGE_HEIGHT;
+}
 
 const offset = new THREE.Vector3();
 const away = new THREE.Vector3();

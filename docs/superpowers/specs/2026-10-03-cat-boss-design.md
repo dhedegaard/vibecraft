@@ -132,7 +132,7 @@ All exported from `cat.ts` so tests derive their expectations from them.
 | `SWIPE_REACH` | 2.2 m | player must still be this close on the hit frame |
 | `SWIPE_DAMAGE` | 1 heart | with knockback |
 | `SWIPE_COOLDOWN` | 1.2 s | starts at 0 |
-| `HIT_MAX_PLAYER_Y` | 1.2 | a player higher than this (jumping) dodges both attacks, as with the sword |
+| `DODGE_HEIGHT` (`targeting.ts`) | 0.8 m | a player this far above the ground under them (jumping; the jump peaks at ~1.17 m) dodges both attacks, as with the sword |
 | `HEAL_INTERVAL` | 2 s | 1 health per interval while retreating or asleep |
 | `MEOW_MIN` / `MEOW_MAX` | 8 / 20 s | idle meow spacing while asleep |
 | `COLLAPSE_DURATION` / `SINK_DURATION` | 0.9 / 1.2 s | death |
@@ -195,13 +195,13 @@ player is beyond `LOSE_RANGE` from the cat **or** the cat is beyond
   then resolves against colliders and separates from the player, so a trunk
   stops it short and it lands wherever it ended. On the step that completes the
   leap: if the player's XZ distance to the cat is within `POUNCE_HIT_RADIUS`
-  and `playerPos.y < HIT_MAX_PLAYER_Y`, `POUNCE_DAMAGE` with `hitFrom` = cat
+  and the player has not `jumpedClear`, `POUNCE_DAMAGE` with `hitFrom` = cat
   position. Cooldown set; → **chase**. The pounce cannot be interrupted.
 - **swipe:** `catHiss` on entry. `frontPivot.rotation.x` raises to −1.0 rad by
   0.3 s, slams to +0.2 at `SWIPE_HIT_TIME` and eases back to 0 by
   `SWIPE_DURATION` (keyframes lerped on `t`). On the step that crosses
   `SWIPE_HIT_TIME` (compare `t` before and after the step), if the player is
-  within `SWIPE_REACH` and `playerPos.y < HIT_MAX_PLAYER_Y`: `SWIPE_DAMAGE`
+  within `SWIPE_REACH` and the player has not `jumpedClear`: `SWIPE_DAMAGE`
   with `hitFrom`. At `SWIPE_DURATION`: cooldown set, → **chase**. Not
   interrupted by hits.
 - **retreat:** walks to the bed at `RETREAT_SPEED` (same resolve/separate),
