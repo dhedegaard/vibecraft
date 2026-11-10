@@ -47,6 +47,9 @@ Feature work goes on a branch and lands with `git merge --no-ff` into main (neve
   positions with `toBeCloseTo(x, 5)`, never 9, after `updateMatrixWorld(true)`.
   Lock in renderer idling: once motion settles, assert `PlayerUpdate.active` is false
   or `update` returns false (trunk-push and camera-zoom tests).
+  A threshold the player must reach by moving (jump height, reach, speed) needs one
+  test that gets there through `Player.update`, not a hand-set position: the jump
+  peaks at 1.167 m at 60 fps (semi-implicit Euler lands under v²/2g = 1.225 m).
 - Fixtures: drive `Player` with a scripted `FakeInput implements InputState`
   (`player.test.ts`): set `attack`/`slot`/`held` before a frame, keep attack out of
   `held` to exercise the click path; a new `consume*` on `InputState` goes into both
@@ -59,6 +62,9 @@ Feature work goes on a branch and lands with `git merge --no-ff` into main (neve
   `{ contains: (x) => x < 10 }` passes `noUnusedParameters`). `Skeletons` has almost
   no unit tests (private seeded positions), so keep its logic in helper modules
   (`collision.ts`, `targeting.ts`) and test those.
+  In `cat.test.ts`, `wake()` runs one frame past the wake, so a player inside
+  `SWIPE_RANGE` has already triggered the swipe's `catHiss` there; sum cues over
+  both runs. `run()` takes an optional `Terrain`.
 - Lint traps in tests: declare helpers (`makeCycle`, `hex`) at module scope
   (`consistent-function-scoping` flags functions nested in `describe`), but a
   module-scope helper or scratch `const` (`forward`, `to`) must not share a name with
@@ -84,7 +90,7 @@ Feature work goes on a branch and lands with `git merge --no-ff` into main (neve
   - `2026-09-30-pond-design.md` and `2026-09-30-pond-basin-design.md` – wade-through pond basin, `Terrain` interface, ground holes, clipped grid
   - `2026-10-03-cat-boss-design.md` – the cave, Mittenz's state machine, boss bar, whisker drop, cat cues
 - Drop yields for balancing: a felled tree gives `2 + round(scale)` logs (~3) and 1–2 seeds; a skeleton drops 2–3 bones (`drops.ts`); a boulder (4 hit points) gives 1 stone per plain hit and 2 on the crumbling hit, so 5 at axe damage 1 and 3 at stone-axe damage 2 (`boulders.ts`).
-- `BACKLOG.md` (tracked) lists feature ideas, tuning to revisit and accepted cosmetic limitations; offer it when asked what to build next and tick entries off when they land.
+- `BACKLOG.md` (tracked) lists feature ideas, tuning to revisit and accepted cosmetic limitations; offer it when asked what to build next and tick entries off when they land. Before reporting a bug, check its "Known cosmetic limitations" and "Small code follow-ups" sections.
 
 ## Layout
 
@@ -126,7 +132,7 @@ Feature work goes on a branch and lands with `git merge --no-ff` into main (neve
 - `src/game/sounds.ts` – `SoundKind` union and `SoundCue { kind, at?, variation? }`; the only sound import game systems need
 - `src/game/synth.ts` – `playRecipe(kind, ctx, destination, variation)`: one Web Audio graph per `SoundKind` (oscillator/noise, filter, envelope), returns the duration; cached noise buffer
 - `src/game/audio.ts` – `Audio`: `AudioContext` created on the first key/pointer gesture, master gain (mute persisted under `vibecraft.muted`), listener at the player's head (`FollowCamera.focus`) facing the camera's way so zoom doesn't change loudness, `play(cue)` with a `PannerNode` per positioned cue (cap 8/frame) into a positional bus whose gain and rolloff keep the old camera-distance mix, ambient day/night bed crossfaded on `sunElevation`, pool of 4 torch crackle voices following the nearest torches
-- `src/game/player.ts` – mouse character mesh, movement, gravity/jump; `knockBack(from)` shoves 2 m over 0.3 s with a hop, applied before the collider resolve; holds every weapon in the hand (inactive ones `visible = false`), `unlock`/`isUnlocked` gate slot selection and switching is ignored mid-swing; `draw` exposes the held weapon's draw fraction; `update(dt, input, cameraYaw, inventory, colliders, terrain)` refuses an ammo-less draw, calls `release` when attack is not held, scales horizontal velocity by `terrain.speedFactor` (grounded or airborne, so a held jump can't hop the water), lands on `terrain.heightAt`, sticks to ground dropping up to `STEP_DOWN` 0.35 m per frame while grounded, swaps footstep/land cues for `splash` while wading, and returns `{ action, switched, active, sounds }`
+- `src/game/player.ts` – mouse character mesh, movement, gravity/jump; `knockBack(from)` shoves 2 m over 0.3 s with a hop, applied before the collider resolve; holds every weapon in the hand (inactive ones `visible = false`), `unlock`/`isUnlocked` gate slot selection and switching is ignored mid-swing; `draw` exposes the held weapon's draw fraction; `update(dt, input, cameraYaw, inventory, colliders, terrain)` refuses an ammo-less draw, calls `release` when attack is not held, scales horizontal velocity by `terrain.speedFactor` (grounded or airborne, so a held jump can't hop the water), lands on `terrain.heightAt`, sticks to ground dropping up to `STEP_DOWN` 0.35 m per frame while grounded, swaps footstep/land cues for `splash` while wading, and returns `{ action, switched, active, sounds }`; a `fire` action's origin is slid onto the facing line (`centreOnFacing`), since the bow hand is 0.46 m beside it and arrows fly parallel to the facing
 - `src/game/legs.ts` – `Legs`: hip-pivot leg meshes with a speed-driven walk cycle; `update` returns `{ moved, stepped }`; `stepped` marks a foot planting for footstep sounds
 - `src/game/arms.ts` – `Arms`: shoulder-pivot arms; right hand holds an item and follows its pose; an optional left angle locks the free arm (the bow's string pull)
 - `src/game/sword.ts` – `Sword`: model (grip at origin, blade along +Y) implementing `Weapon` like `Axe`, with a wrist rotation applied to the model during the strike and a `cancel` for staggers
@@ -363,7 +369,7 @@ Feature work goes on a branch and lands with `git merge --no-ff` into main (neve
 - C: crafting panel (Escape closes)
 - T: plant a torch a metre ahead (needs a torch in the inventory; refused inside a trunk/house, on water or within 1 m of another torch). Skeletons stay 5 m from a torch; it burns two in-game days and fades over the last 30 s
 - Y (hold): fast-forward time 40× (a full day in under 4 s) to check the sky; the top-centre clock shows the in-game time; torches age at the same rate
-- Skeletons within 8 m chase you and swing when adjacent; each hit costs a heart and knocks you back ~2 m with a hop, with 0.8 s invulnerability after (no knockback while invulnerable). Hearts regen one per 5 s out of combat.
+- Skeletons within 8 m chase you and swing when adjacent; each hit costs a heart and knocks you back ~2 m with a hop, with 0.8 s invulnerability after (no knockback while invulnerable); a jump dodges the sword (0.8 m off the ground on the hit frame). Hearts regen one per 5 s out of combat.
 - The cat: wakes within 10 m or when hit; pounce 2 hearts (jump to dodge), swipe 1 heart; it gives up at 25 m and heals on the way home; 8 axe hits / 4 stone / 8 arrows; drops 4 bones + 1 whisker; its cave then repels skeletons.
 - Walk over logs/seeds/bones/stones to pick them up
 - Water: the pond is a basin; wading slows you and skeletons with depth, to half speed at 0.5 m of water (jumping doesn't help); torches can't be planted in the water
